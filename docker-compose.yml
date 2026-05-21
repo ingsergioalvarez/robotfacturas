@@ -1,0 +1,81 @@
+# Solo para despliegue en servidor Linux con Docker.
+# Desarrollo en Windows: ver DESARROLLO_LOCAL.md (sin Docker).
+
+version: "3.9"
+
+services:
+  # ── MySQL ───────────────────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: robot_pagos
+      MYSQL_USER: ${DB_USER:-robot_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-cambia_esto}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_cambia_esto}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./models/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+    ports:
+      - "3306:3306"
+    networks:
+      - robot_net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      retries: 5
+
+  # ── Python AI Service ───────────────────────────────────────────────────
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: ./ai-service/.env
+    ports:
+      - "8000:8000"
+    networks:
+      - robot_net
+
+  # ── Node.js Backend ─────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      AI_SERVICE_URL: http://ai-service:8000
+      DB_HOST: mysql
+    volumes:
+      - facturas_data:/app/facturas
+      - ./backend/robot_pagos.log:/app/robot_pagos.log
+    ports:
+      - "3001:3001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+    networks:
+      - robot_net
+
+  # ── React Frontend ──────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - robot_net
+
+volumes:
+  mysql_data:
+  facturas_data:
+
+networks:
+  robot_net:

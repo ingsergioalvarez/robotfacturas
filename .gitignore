@@ -1,0 +1,26 @@
+# Entorno local
+.env
+backend/.env
+ai-service/.env
+frontend/.env
+frontend/.env.local
+
+# Dependencias
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+ai-service/venv/
+ai-service/__pycache__/
+
+# Datos y logs
+backend/facturas/
+*.log
+dist/
+frontend/dist/
+
+# IDE / OS
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+.DS_Store
